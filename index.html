@@ -148,6 +148,9 @@ body.th-brown { --eg1:#6b3a16; --eg2:#7c2d12; --eg3:#9a3412; --eg4:#ffedd5; }
 .custom-tb-input:focus { border-color: var(--eg1); }
 
 </style>
+<!-- Firebase SDK (compat) -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 </head>
 <body class="min-h-screen pb-28">
 
@@ -201,6 +204,13 @@ body.th-brown { --eg1:#6b3a16; --eg2:#7c2d12; --eg3:#9a3412; --eg4:#ffedd5; }
         <button id="dua-btn" onclick="prayForGrandma()" class="bg-eg text-white px-5 py-2.5 rounded-xl font-semibold text-sm hover:bg-eg-l transition-colors shadow">
           <i class="fa-solid fa-hands-praying ml-1"></i> ادعُ لهما
         </button>
+      </div>
+      <!-- Global Counter -->
+      <div class="mt-3 pt-3 border-t border-amber-100 flex items-center justify-center gap-2 flex-wrap">
+        <i class="fa-solid fa-earth-americas text-amber-500 text-sm"></i>
+        <span class="text-xs text-stone-500">إجمالي الدعاء من جميع الزوار:</span>
+        <span id="global-dua-num" class="font-bold text-amber-600 text-sm">...</span>
+        <span class="text-xs text-stone-400">دعاء 🤲</span>
       </div>
     </div>
 
@@ -850,7 +860,7 @@ body.th-brown { --eg1:#6b3a16; --eg2:#7c2d12; --eg3:#9a3412; --eg4:#ffedd5; }
 <footer class="max-w-2xl mx-auto px-4 pt-2 pb-32 text-center">
   <p class="text-xs text-stone-400 leading-relaxed">
     صدقة جارية عن روح جدي كامل حسن وزوجته جدتي زينب مصطفى رحمهم الله<br>
-    تم التطوير بواسطة <span class="text-eg font-bold">سامح عبد العزيز</span>
+    تم التطوير بواسطة <span class="text-eg font-bold">احمد سامح شاكر</span>
   </p>
 </footer>
 
@@ -1001,7 +1011,41 @@ let curCat = 'morning';
 let azState = {};
 let tbCount=0, tbSession=0, tbRounds=0, tbWord='سُبْحَانَ اللَّهِ';
 let totalTb = +localStorage.getItem('totalTb')||0;
-let duaCount = +localStorage.getItem('duaCount')||0;
+let duaCount = 0; // عداد الجلسة فقط — يتصفر عند كل دخول
+
+// ══════════════════════════════════════════════════
+// FIREBASE — Global Dua Counter
+// ══════════════════════════════════════════════════
+const _fbApp = firebase.initializeApp({
+  apiKey:            "AIzaSyBcZaqb6bMkw8gd5EcRv1B-gKSI7yKb0PI",
+  authDomain:        "a123-d3470.firebaseapp.com",
+  projectId:         "a123-d3470",
+  storageBucket:     "a123-d3470.firebasestorage.app",
+  messagingSenderId: "853773938399",
+  appId:             "1:853773938399:web:c537c3369874903bb2836a"
+});
+const _db = firebase.firestore(_fbApp);
+const _duaRef = _db.collection('counters').doc('global_dua');
+
+// استمع للتغييرات في الوقت الفعلي
+_duaRef.onSnapshot(snap => {
+  const el = document.getElementById('global-dua-num');
+  if (!el) return;
+  // إذا المستند غير موجود بعد أظهر صفر
+  const count = (snap && snap.exists) ? (snap.data().count || 0) : 0;
+  el.textContent = count.toLocaleString('ar-EG');
+}, () => {
+  const el = document.getElementById('global-dua-num');
+  if (el) el.textContent = '—';
+});
+
+function incrementGlobalDua(){
+  // set مع merge:true آمن سواء المستند موجود أو لا
+  _duaRef.set(
+    { count: firebase.firestore.FieldValue.increment(1) },
+    { merge: true }
+  ).catch(err => console.warn('Firebase error:', err));
+}
 
 // ── THEME ──
 const THEME_VARS = {
@@ -1319,7 +1363,7 @@ function checkHabitReset(){
 function prayForGrandma(){
   if(navigator.vibrate) navigator.vibrate([50,30,50]);
   duaCount++;
-  localStorage.setItem('duaCount',duaCount);
+  incrementGlobalDua();
   const btn=document.getElementById('dua-btn');
   btn.innerHTML='🤲 آمين';
   btn.style.background='#d97706';
@@ -1332,11 +1376,10 @@ function refreshStats(){
   const tb=+localStorage.getItem('totalTb')||0;
   const sv=JSON.parse(localStorage.getItem('habits')||'{}');
   const hd=Object.values(sv).filter(Boolean).length;
-  const dc=+localStorage.getItem('duaCount')||0;
   document.getElementById('stat-tasbih').textContent=tb;
   document.getElementById('stat-habits').textContent=hd+'/'+HABITS_DEF.length;
-  document.getElementById('stat-dua').textContent=dc;
-  document.getElementById('dua-num').textContent=dc;
+  document.getElementById('stat-dua').textContent=duaCount;
+  document.getElementById('dua-num').textContent=duaCount;
   updHabitBar();
 }
 
